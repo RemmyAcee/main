@@ -26,6 +26,29 @@ Response headers include the source video hash, embedded video hash, and
 canonical metadata hash. The frontend registers the embedded video hash on
 Stellar.
 
+### Canonical metadata hash
+
+The canonical metadata hash is the SHA-256 of the metadata serialized as
+compact JSON (`separators=(",", ":")`) with sorted keys. The same bytes are
+what gets embedded in the envelope. Two rules keep one statement mapped to
+one hash:
+
+- **Hex digest fields are lowercased.** `sourceHash` and `proofId` accept
+  either upper- or lowercase hex on input. Before hashing and embedding they
+  are folded to lowercase, so `AB…` and `ab…` hash the same. Other fields
+  keep their case. Lowercase input hashes exactly as it did before this rule.
+- **Non-finite numbers are rejected.** `NaN`, `Infinity` and `-Infinity`
+  (including overflowing literals such as `1e999`) are not valid JSON. They
+  are rejected anywhere in the metadata, nested values and unknown v2 fields
+  included, with `400 METADATA_INVALID_FIELD`. `field` is set only when the
+  value sits under a known base field (for example `version`); unknown key
+  names are never echoed. Envelopes that carry such values unpack as
+  "no metadata".
+
+Compatibility: a hash recorded before this change for metadata whose
+`sourceHash` or `proofId` was submitted in upper- or mixed-case will not match
+the hash recomputed now. Recompute it from the lowercased statement.
+
 `POST /api/stego/extract` reads the embedded artifact, hashes the received file,
 and returns extracted Harpocrates metadata when present.
 
